@@ -1,5 +1,30 @@
 # Changelog
 
+## [0.3.0](https://github.com/matheusfenolio/terraform-provider-solidping/compare/v0.2.0...v0.3.0) (2026-12-20)
+
+
+### Features
+
+* add show_subscriptions to solidping_status_page ([#24](https://github.com/matheusfenolio/terraform-provider-solidping/issues/24)) ([42541e8](https://github.com/matheusfenolio/terraform-provider-solidping/commit/42541e86a94d5b02c28a2a84adaa80bd824ebe83))
+* **catalog:** severities, teams, event feeds, organization parameters and private regions ([#43](https://github.com/matheusfenolio/terraform-provider-solidping/issues/43)) ([d8ae337](https://github.com/matheusfenolio/terraform-provider-solidping/commit/d8ae33760ed15084a4b18640a7c5293ffbc93a25))
+* check API coverage against the OpenAPI spec and close the attribute gaps ([#44](https://github.com/matheusfenolio/terraform-provider-solidping/issues/44)) ([eccd3e3](https://github.com/matheusfenolio/terraform-provider-solidping/commit/eccd3e36d81e1c6f4b4e39b82c8078a80c9fc2dc))
+* check dependencies on solidping_check ([3182450](https://github.com/matheusfenolio/terraform-provider-solidping/commit/3182450b8a518dc9d3c0878f91162c093f710937))
+* check dependencies on solidping_check ([#14](https://github.com/matheusfenolio/terraform-provider-solidping/issues/14)) ([3182450](https://github.com/matheusfenolio/terraform-provider-solidping/commit/3182450b8a518dc9d3c0878f91162c093f710937))
+* check groups (solidping_check_group resource and data source) ([#13](https://github.com/matheusfenolio/terraform-provider-solidping/issues/13)) ([5ac3730](https://github.com/matheusfenolio/terraform-provider-solidping/commit/5ac37306b3fa6724f89ae215a4e2186a6b121fde))
+* **check:** check-to-channel notification routing ([#39](https://github.com/matheusfenolio/terraform-provider-solidping/issues/39)) ([21cb96e](https://github.com/matheusfenolio/terraform-provider-solidping/commit/21cb96e5fabadc68ce1eb72c9a97e67ac5453e71))
+* **oncall:** escalation policies, on-call schedules and overrides ([#42](https://github.com/matheusfenolio/terraform-provider-solidping/issues/42)) ([6d17921](https://github.com/matheusfenolio/terraform-provider-solidping/commit/6d17921d232341bd30419be63a2203323aa17f16))
+* **slo:** SLO and report schedules ([#41](https://github.com/matheusfenolio/terraform-provider-solidping/issues/41)) ([4ec4360](https://github.com/matheusfenolio/terraform-provider-solidping/commit/4ec43602f3e40fddca7a7a2ed546d66d8af12be0))
+* SolidPing provider with checks, channels, status pages and maintenance windows ([6cabda1](https://github.com/matheusfenolio/terraform-provider-solidping/commit/6cabda17fcb88c78037594644ab349b9c38c15c4))
+* SolidPing provider with checks, channels, status pages and maintenance windows ([ee44b18](https://github.com/matheusfenolio/terraform-provider-solidping/commit/ee44b188ee54eb87e773c3a08d8b9682c0c87e1f))
+* **status:** status update resource ([#40](https://github.com/matheusfenolio/terraform-provider-solidping/issues/40)) ([ae125a4](https://github.com/matheusfenolio/terraform-provider-solidping/commit/ae125a4eea377140c4cc2641252d4e5e1c47a6ad))
+
+
+### Bug Fixes
+
+* **deps:** update module github.com/hashicorp/terraform-plugin-log to v0.11.0 ([#16](https://github.com/matheusfenolio/terraform-provider-solidping/issues/16)) ([9a38674](https://github.com/matheusfenolio/terraform-provider-solidping/commit/9a38674e8a56e8979228dcd186500654290c9667))
+* don't report unknown-only list elements as duplicate status page resources ([#23](https://github.com/matheusfenolio/terraform-provider-solidping/issues/23)) ([50c0767](https://github.com/matheusfenolio/terraform-provider-solidping/commit/50c07676dfc504c7580d00eb1e65e641daa6b532))
+* **status-page:** add refresh_interval_seconds ([#36](https://github.com/matheusfenolio/terraform-provider-solidping/issues/36)) ([2fc952c](https://github.com/matheusfenolio/terraform-provider-solidping/commit/2fc952cfabd20178caedffe94221cbd82dac4151))
+
 ## [0.2.0](https://github.com/fclairamb/terraform-provider-solidping/compare/v0.1.0...v0.2.0) (2026-12-05)
 
 
