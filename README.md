@@ -69,6 +69,8 @@ With OpenTofu, run the same with `tofu`.
 | `solidping_integration_identity` | Mapping between a member and their identity on a Slack / Discord-bot integration, for mentions. |
 | `solidping_severity` | Severity of the incident lifecycle, with its notification channels and the default. |
 | `solidping_team` | Organization members and their view/edit access to check groups. |
+| `solidping_member` | One member of the organization (an existing SolidPing user) and its role. |
+| `solidping_invitation` | A pending invitation to join the organization; the invite URL is shown once and lives in the state. |
 | `solidping_event_feed` | Atom feed of events; the secret and URL are shown once and live in the state. |
 | `solidping_api_token` | Personal access token of the account the provider authenticates with; the value is shown once and lives in the state. |
 | `solidping_agent_token` | MCP token of an AI agent (A2A) channel; the token is shown once and lives in the state. |

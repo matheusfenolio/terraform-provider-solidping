@@ -32,6 +32,8 @@ covered:
   solidping_on_call_schedule_override: [listOncallOverrides, createOncallOverride, deleteOncallOverride]
   solidping_integration_identity: [listIntegrationIdentities, setIntegrationIdentity, deleteIntegrationIdentity]
   solidping_org_default_regions: [getOrgDefaultRegions, setOrgDefaultRegions]
+  solidping_member: [listMembers, addMember, getMember, updateMember, removeMember]
+  solidping_invitation: [listInvitations, createInvitation, deleteInvitation]
   solidping_knowledge: [listKnowledge, createKnowledge, getKnowledge, updateKnowledge, deleteKnowledge]
   solidping_org_parameter: [listOrgParameters, getOrgParameter, setOrgParameter, deleteOrgParameter]
   solidping_org_profile: [updateOrgProfile, uploadOrgLogo, deleteOrgLogo, getCurrentUser]
@@ -51,9 +53,6 @@ covered:
   solidping_team: [createTeam, getTeam, updateTeam, deleteTeam, addTeamMember, removeTeamMember, setTeamLink,
     removeTeamLink]
 gaps:
-- note: 'Organization members and invitations: solidping_member, solidping_invitation (#54).'
-  operations: [listMembers, addMember, getMember, updateMember, removeMember, listInvitations, createInvitation,
-    deleteInvitation]
 - note: 'Server-wide settings of a self-hosted instance (super admin): system parameters and regions (#59).'
   operations: [listSystemParameters, getSystemParameter, setSystemParameter, deleteSystemParameter, getSystemRegions,
     setSystemRegions]
@@ -184,6 +183,9 @@ fields:
   solidping_maintenance_window:
     skip:
       slug: Manifest key written by `sp apply` at creation; it cannot be updated.
+  solidping_invitation:
+    skip:
+      app: Legacy dashboard selector; both values produce the same link.
   solidping_org_profile:
     skip:
       slug: 'Computed only: renaming moves every URL of the organization and invalidates the
