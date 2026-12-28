@@ -80,12 +80,13 @@ skipped:
 - reason: One-off actions and runtime views of a check, not configuration.
   operations: [aiCheckContract, aiCheckGenerate, approveCheckVersion, cancelCheckRun, captureCheckScreenshot,
     checkTestRun, cloneCheck, diffCheckVersion, getCheckRun, getCheckStats, getCheckVersion, listCheckCrawlReports,
-    listCheckScreenshots, listCheckVersions, listVendorStatusComponents, rejectCheckVersion, resetCheckHistory,
-    restoreCheckVersion, rotateHeartbeatToken, runCheckNow, validateCheck]
+    listCheckScreenshots, listCheckVersions, listRecentFailures, listVendorStatusComponents, rejectCheckVersion,
+    resetCheckHistory, restoreCheckVersion, rotateHeartbeatToken, runCheckNow, validateCheck]
 - reason: One-off actions and runtime views of other objects.
-  operations: [addMemberContact, completeAccessReview, getAccessReview, getSloBurndown, getSloHistory,
-    getSloStatus, listMemberCoverage, orgEventFeed, previewOncallSchedule, resolveA2AAgentCard, rotateChannelSecret,
-    sendMemberPagingNudge, syncIntegrationIdentities, testChannel, testReportSchedule, verifyStatusPageCustomDomain]
+  operations: [addMemberContact, completeAccessReview, findTelegramChats, getAccessReview, getSloBurndown,
+    getSloHistory, getSloStatus, listMemberCoverage, orgEventFeed, previewOncallSchedule, resolveA2AAgentCard,
+    rotateChannelSecret, sendMemberPagingNudge, syncIntegrationIdentities, testChannel, testReportSchedule,
+    verifyStatusPageCustomDomain]
 - reason: Audit stream delivery actions (retry, skip the backlog, send a test event), not configuration.
   operations: [retryAuditStream, skipAuditStream, testAuditStream, retryAuditStreamViaIntegrations,
     skipAuditStreamViaIntegrations, testAuditStreamViaIntegrations]
@@ -106,13 +107,13 @@ skipped:
   operations: [getActivationFunnel, getAdminUser, getDiscordSetup, getEmailInboxConfig, getEmailInboxStatus,
     getEncryptionStatus, getPublicConfig, getRegionHealth, getSchedulingLaneLoad, getSystemCheckJob, getSystemJob,
     getSystemJobChain, getSystemJobStats, getUsage, impersonateUser, listAdminUsers, listSigningKeys,
-    listSystemAuditStreams, listSystemCheckJobs, listSystemJobs, migrateRegion, retrySystemAuditStream,
+    listSystemAuditStreams, listSystemCheckJobs, listSystemJobs, listSystemWorkers, migrateRegion, retrySystemAuditStream,
     revokeSigningKey, rotateSigningKey, sendTestEmail, syncEmailInbox, testEmailInbox, updateAdminUser]
 - reason: Agent binaries, downloaded by the agent itself.
   operations: [downloadAgentRelease]
 - reason: 'Sign-in, sessions and the account of a person: not configuration.'
-  operations: [acceptInvite, beginPasskeyRegistration, beginPasskeyStepUp, changePassword, confirm2FA,
-    confirmRegistration, deleteMe, exchangeHandoffCode, exportMe, finishPasskeyStepUp, getCurrentUser,
+  operations: [acceptInvite, beginPasskeyRegistration, beginPasskeyStepUp, cancelAppSignIn, changePassword,
+    confirm2FA, confirmAppSignIn, confirmRegistration, deleteMe, exchangeHandoffCode, exportMe, finishPasskeyStepUp, getAppSignIn, getCurrentUser,
     getDeviceConsent, getInvite, listAllTokens, listAuthProviders, login, logout, pollDeviceToken, refreshToken,
     register, requestPasswordReset, resetPassword, respondToDeviceConsent, setup2FA, startDeviceAuthorization,
     switchOrg, telegramCallback, telegramLogin, updateMe]
@@ -156,6 +157,9 @@ skipped:
     getIncidentNotification, getNotification, listIncidentNotifications, listMyNotificationRoutes, listMyNotifications,
     listNotifications, listUserNotifications, removeMyNotificationContact, testMyNotificationRoute, updateMyNotificationRoute,
     verifyMyNotificationContact]
+- reason: Agents of a private region register themselves when they enroll; listing, renaming and revoking them
+    acts on runtime state.
+  operations: [listAgents, revokeAgent, updateAgent]
 - reason: 'Key rotation of a running agent: an action, not configuration.'
   operations: [rotateAgentSealingKey]
 - reason: 'Check results and availability: runtime data.'

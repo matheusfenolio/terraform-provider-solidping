@@ -436,6 +436,42 @@ paths:
         "422":
           $ref: "#/components/responses/ValidationError"
 
+  /api/v1/system/workers:
+    get:
+      tags: [System]
+      summary: List every live worker with its version
+      operationId: listSystemWorkers
+      description: >
+        Super-admin only. Every worker seen within the liveness window: the
+        built-in (in-process) check workers of each server node, the platform's
+        system agents and the organizations' private-location agents. It tells
+        which version each node runs during a rolling upgrade. `kind` is
+        `builtin`, `system-agent` or `org-agent`; `org` is the owning
+        organization slug, set on `org-agent` rows only. The version fields are
+        judged exactly as for agents: `versionSupported` is false below the
+        oldest version the server still serves in full, `outdated` below
+        `minVersion`, and a `null` version means the worker never reported one.
+        Replaces `GET /system/agents`.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Live workers
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/SystemWorker"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
   /api/v1/system/regions/health:
     get:
       tags: [System]
@@ -1260,7 +1296,7 @@ paths:
   /api/v1/auth/login:
     post:
       tags: [Authentication]
-      summary: Login with email/password
+      summary: Login with an email address or username, and a password
       operationId: login
       requestBody:
         required: true
@@ -1357,6 +1393,91 @@ paths:
         "422":
           $ref: "#/components/responses/ValidationError"
 
+  /api/v1/auth/app-sign-in:
+    get:
+      tags: [Authentication]
+      summary: Describe a mobile app sign-in waiting for confirmation
+      description: |
+        A federated login started by a mobile app ends on the dashboard page
+        `/d/auth/app/confirm?requestId=...`, which asks the user before the app
+        receives anything. This endpoint tells the page which account is being
+        signed in.
+
+        The credential is the `app_sign_in` cookie the provider callback set
+        in that browser: HttpOnly, valid 5 minutes, sent to these endpoints
+        only. A missing cookie, a cookie of another sign-in, and an expired or
+        already answered sign-in all get the same 401 body.
+      operationId: getAppSignIn
+      parameters:
+        - name: requestId
+          in: query
+          required: true
+          description: The sign-in the confirmation page was opened for
+          schema:
+            type: string
+      responses:
+        "200":
+          description: The account being signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AppSignInResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/v1/auth/app-sign-in/confirm:
+    post:
+      tags: [Authentication]
+      summary: Continue a mobile app sign-in
+      description: |
+        The user's Continue. Consumes the pending sign-in and returns the app's
+        redirect with a handoff code: single use, 60 seconds, redeemed with the
+        PKCE verifier through `/api/v1/auth/handoff/exchange`.
+      operationId: confirmAppSignIn
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AppSignInDecisionRequest"
+      responses:
+        "200":
+          description: The app address to open
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AppSignInDecisionResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+
+  /api/v1/auth/app-sign-in/cancel:
+    post:
+      tags: [Authentication]
+      summary: Refuse a mobile app sign-in
+      description: |
+        The user's Cancel. Consumes the pending sign-in, revokes the session it
+        held and returns the app's redirect with `error=access_denied`.
+      operationId: cancelAppSignIn
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AppSignInDecisionRequest"
+      responses:
+        "200":
+          description: The app address to open
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AppSignInDecisionResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+
   /api/v1/auth/me:
     get:
       tags: [Authentication]
@@ -1378,7 +1499,7 @@ paths:
       summary: Update the authenticated user's profile
       operationId: updateMe
       description: |
-        Updates the display name and, optionally, the sign-in email.
+        Updates the display name and, optionally, the sign-in email and username.
 
         Changing `email` requires `currentPassword`. The address is trimmed
         and lowercased, the account's email verification is cleared, every
@@ -1393,10 +1514,23 @@ paths:
         `409 CONFLICT` when another account already uses the address. Records
         `auth.email_changed` in each of the user's organizations.
 
+        `username` sets an optional name accepted at sign-in instead of the
+        email: 3 to 32 characters among a-z, 0-9, `.`, `_` and `-`, starting
+        and ending with a letter or a digit, trimmed and lowercased. An empty
+        string clears it, absent or null leaves it alone, and the current value
+        is a no-op. It needs no password. Refusals: `400 VALIDATION_ERROR` for
+        a name outside that grammar or a reserved one (`admin`, `root`,
+        `support`..., open to super admins only), `409 CONFLICT` when another
+        account uses it, `429 RATE_LIMITED` after 10 attempts to set one within
+        an hour, `403 PAT_FORBIDDEN` for a personal access token,
+        `403 IMPERSONATION_FORBIDDEN` for an impersonation token and
+        `403 DEMO_READ_ONLY` for the shared demo account. Records
+        `auth.username_changed` in each of the user's organizations.
+
         `preferences` sets the language and timezone the server writes this
         user's emails in, and the dashboard's availability window. Every field
         is optional (a preferences-only body is valid); an empty string clears
-        one. `400 VALIDATION_ERROR` for a locale outside en, fr, de, es, zh, ru, pt-BR,
+        one. `400 VALIDATION_ERROR` for a locale outside en, fr, de, es, zh, ru, pl, ja, ko, it, uk, pt-BR,
         pt-PT (a full tag such as `fr-FR` is accepted and stored as `fr`), a timezone the
         IANA database does not know, or a dashboard window other than 24h, 7d,
         30d.
@@ -1424,6 +1558,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "409":
           $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
     delete:
       tags: [Authentication]
       summary: Delete the authenticated user's account
@@ -1474,7 +1610,8 @@ paths:
       operationId: exportMe
       description: |
         Returns the personal data held about the caller as JSON, served as a
-        file download (GDPR rights of access and portability): profile,
+        file download (GDPR rights of access and portability): profile
+        (email, username, name, sign-in settings),
         organizations and roles, notification contacts, linked identity
         providers, passkeys, tokens and their dates, preferences and signup
         attribution. Never includes a secret: no password hash, 2FA seed,
@@ -2338,6 +2475,117 @@ paths:
                 $ref: "#/components/schemas/CreateTokenResponse"
 
   # Private locations
+  /api/v1/orgs/{org}/agents:
+    get:
+      tags: [Private locations]
+      summary: List the agents of the organization
+      operationId: listAgents
+      description: >
+        Org admin only. The deported agents of the organization (active and
+        revoked), with the version each one runs. Built-in workers and system
+        agents are not listed: see `GET /system/workers`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/OrgPath"
+      responses:
+        "200":
+          description: Agents
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/OrgAgent"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/orgs/{org}/agents/{uid}:
+    patch:
+      tags: [Private locations]
+      summary: Rename an agent
+      operationId: updateAgent
+      description: Org admin only.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/OrgPath"
+        - name: uid
+          in: path
+          required: true
+          description: Agent UID
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name:
+                  type: string
+      responses:
+        "200":
+          description: The updated agent
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrgAgent"
+        "400":
+          description: Invalid body or name
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    delete:
+      tags: [Private locations]
+      summary: Revoke an agent
+      operationId: revokeAgent
+      description: >
+        Org admin only. Revokes an active agent; on an already revoked agent it
+        purges the row.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/OrgPath"
+        - name: uid
+          in: path
+          required: true
+          description: Agent UID
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Agent revoked
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    enum: [revoked]
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
   /api/v1/orgs/{org}/agents/{uid}/rotate-sealing-key:
     post:
       tags: [Private locations]
@@ -2936,6 +3184,85 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
 
+  /api/v1/orgs/{org}/checks/recent-failures:
+    get:
+      tags: [Checks]
+      summary: Checks with a failed run lately, one row per check
+      operationId: listRecentFailures
+      description: >-
+        One entry per check that had a failed run (a raw result in `down`,
+        `timeout` or `error`) in the last 24 hours, or in the raw results
+        retention when it is shorter (`window.hours`), whether or not an
+        incident opened. Checks without an active incident come first, then the
+        others, each part by latest failure first. Runs recorded during a
+        maintenance window are left out when the organization excludes
+        maintenance from availability (the default), so `failureCount` can be
+        lower than the number of failed runs on the check page. Non-deleted,
+        non-internal checks matching the list filters; check templates and
+        samples that never worked are left out.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/OrgPath"
+        - name: q
+          in: query
+          required: false
+          description: Search on the check name and slug, as on the list endpoint.
+          schema:
+            type: string
+        - name: status
+          in: query
+          required: false
+          description: >-
+            Filter by the current check status, as on the list endpoint
+            (comma-separated). An unknown token is a 400 validation error.
+          schema:
+            type: string
+        - name: type
+          in: query
+          required: false
+          description: Filter by check types (comma-separated), as on the list endpoint.
+          schema:
+            type: string
+        - name: checkGroupUid
+          in: query
+          required: false
+          description: >-
+            Keep the checks of this group and of its sub-groups; `none` keeps
+            the ungrouped checks.
+          schema:
+            type: string
+        - name: labels
+          in: query
+          required: false
+          description: Filter by labels (format key1:value1,key2:value2 for AND logic).
+          schema:
+            type: string
+        - name: limit
+          in: query
+          required: false
+          description: Number of checks returned. Above 50 is clamped to 50.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 10
+      responses:
+        "200":
+          description: The checks with a failed run
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecentFailuresResponse"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "404":
+          description: Organization not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
   /api/v1/orgs/{org}/checks/{slug}:
     put:
       tags: [Checks]
@@ -3147,7 +3474,9 @@ paths:
         The v2 export document with `checks`, `channels`, `maintenanceWindows`
         and `statusPages`, a starting point for `sp apply`, with the knowledge
         of each check (`knowledge`) and check group (`groups`). Channel secrets are
-        never exported (`secrets: stripped`). Admin only.
+        never exported (`secrets: stripped`); the credential part of a webhook URL
+        and the values of a webhook's plain `headers` are replaced by `…`, which an
+        apply reads as "keep the stored value". Admin only.
       operationId: exportManifest
       security:
         - bearerAuth: []
@@ -7639,6 +7968,84 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
 
+  /api/v1/orgs/{org}/integrations/telegram-bot/find-chats:
+    post:
+      tags: [Channels]
+      summary: List the chats a Telegram bot recently heard from
+      description: >-
+        Admin only. Reads the bot's pending updates (`getUpdates`, without
+        consuming them or changing any bot setting) so the chat ID does not
+        have to be found by hand. The settings may not be saved yet. With
+        `integrationUid` (a `telegram-bot` integration of this organization),
+        an empty `bot_token` means the stored one. Always returns 200 for a
+        Bot API failure; inspect `success`. A bot that has a webhook, or is
+        polled by another program, answers `TELEGRAM_WEBHOOK_ACTIVE`.
+      operationId: findTelegramChats
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/OrgPath"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                settings:
+                  type: object
+                  additionalProperties: true
+                  description: Only `bot_token` is read.
+                integrationUid:
+                  type: string
+      responses:
+        "200":
+          description: Lookup outcome
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success]
+                properties:
+                  success:
+                    type: boolean
+                  botUsername:
+                    type: string
+                  chats:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, type, title]
+                      properties:
+                        id:
+                          type: string
+                          description: Value for the `chat_id` setting
+                        type:
+                          type: string
+                          description: private, group, supergroup or channel
+                        title:
+                          type: string
+                  code:
+                    type: string
+                    enum:
+                      - TELEGRAM_CHAT_IS_BOT
+                      - TELEGRAM_CHAT_NOT_FOUND
+                      - TELEGRAM_BOT_BLOCKED
+                      - TELEGRAM_UNAUTHORIZED
+                      - TELEGRAM_RATE_LIMITED
+                      - TELEGRAM_UNREACHABLE
+                      - TELEGRAM_WEBHOOK_ACTIVE
+                  error:
+                    type: string
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
   /api/v1/orgs/{org}/integrations/a2a/resolve-card:
     post:
       tags: [Channels]
@@ -9549,7 +9956,7 @@ paths:
             type: boolean
         - name: sourceCheckUid
           in: query
-          description: The rows a check with discovery on found. Admin only.
+          description: The rows a check with discovery on found, by check UID or slug. Admin only.
           schema:
             type: string
         - name: fromScans
@@ -9574,6 +9981,12 @@ paths:
                     type: array
                     items:
                       $ref: "#/components/schemas/DiscoveredCheck"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
     delete:
       tags: [Discovery]
       summary: Dismiss a whole group of discovered checks
@@ -9602,6 +10015,8 @@ paths:
       responses:
         "204":
           description: Group dismissed
+        "400":
+          $ref: "#/components/responses/ValidationError"
         "403":
           $ref: "#/components/responses/Forbidden"
         "404":
@@ -9614,8 +10029,9 @@ paths:
       description: |
         Admin only. Creates one real check per referenced discovered-check row
         (config/name/slug already on the row; `overrides` may adjust name/period).
-        Created checks are labelled `auto-discovery: true` and `discovery-job: <jobUid>`
-        (`discovery-source: <checkUid>` for a row a check found). A row a check
+        Created checks are labelled `auto-discovery: true`, `discovery-item: <rowUid>`
+        and `discovery-job: <jobUid>` (`discovery-source: <checkUid>` for a row a
+        check found). A row a check
         found gets a hard dependency on that check when its relation is
         `depends` or `through`; `relations` turns a `depends` row autonomous.
       operationId: promoteDiscoveredChecks
@@ -9707,7 +10123,7 @@ paths:
         - $ref: "#/components/parameters/OrgPath"
         - name: checkUid
           in: query
-          description: Only this check
+          description: Only this check, by UID or slug
           schema:
             type: string
       responses:
@@ -9724,6 +10140,8 @@ paths:
                       $ref: "#/components/schemas/DiscoverySource"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
 
   /api/v1/orgs/{org}/checks/{checkUid}/discovery/run:
     post:
@@ -13991,7 +14409,7 @@ paths:
           in: query
           required: false
           description: >-
-            Case-insensitive substring match on email or name. A literal `%`
+            Case-insensitive substring match on email, username or name. A literal `%`
             or `_` is matched literally, never as a wildcard.
           schema:
             type: string
@@ -15551,7 +15969,7 @@ components:
       type: object
       description: >
         Hand-written text in other languages, keyed by UI language code (`en`,
-        `fr`, `de`, `es`, `zh`, `ru`, `pt-BR`, `pt-PT`). The literal `title` /
+        `fr`, `de`, `es`, `zh`, `ru`, `pl`, `ja`, `ko`, `it`, `uk`, `pt-BR`, `pt-PT`). The literal `title` /
         `bodyMarkdown` stay the status
         page's own language, so the page's language is rejected as a key. An
         entry is complete or absent: an empty `title` is a VALIDATION_ERROR, and
@@ -16099,8 +16517,9 @@ components:
                 type: string
                 enum: [imported_env]
                 description: >
-                  imported_env for the secret imported from SP_AUTH_JWT_SECRET
-                  (or the one an older version stored), which only verifies.
+                  imported_env for the secret a v0.73.0 to v0.76.x release
+                  imported from SP_AUTH_JWT_SECRET (or the one an older version
+                  stored), which only verifies, until it expires.
                   Absent for a key the server generated.
               active:
                 type: boolean
@@ -16221,13 +16640,19 @@ components:
           description: >-
             Redirect mode (since v0.71): the redirect URI of a browser
             extension (https://<extension-id>.chromiumapp.org/, or
-            https://<sha1>.extensions.allizom.org/ in Firefox) or one
-            registered for a first-party app. The approval sends a one-time
+            https://<sha1>.extensions.allizom.org/ in Firefox) or a
+            registered one, such as Home Assistant's (since v0.74). The approval sends a one-time
             code there, and the request is no longer delivered by polling.
             Requires codeChallenge.
         codeChallenge:
           type: string
           description: PKCE S256 challenge (base64url, 43 characters) of the redirect mode
+        state:
+          type: string
+          maxLength: 1024
+          description: >-
+            Redirect mode (since v0.74): sent back unchanged as the state
+            parameter of the redirect URI. The user code when absent.
 
     DeviceAuthorizationResponse:
       type: object
@@ -16361,6 +16786,13 @@ components:
             the approving session's organization when omitted.
         approve:
           type: boolean
+        expiresInDays:
+          type: integer
+          minimum: 0
+          maximum: 3650
+          description: >-
+            Lifetime of the token in days, 0 for no expiration (since v0.74).
+            90 when omitted.
 
     DeviceConsentResponse:
       type: object
@@ -16382,7 +16814,9 @@ components:
           description: Organization slug (optional, defaults to user's most recent org)
         email:
           type: string
-          format: email
+          description: >-
+            Email address or username. An email address always wins over a
+            username when both match.
         password:
           type: string
           minLength: 8
@@ -16428,6 +16862,32 @@ components:
           type: string
           description: Short-lived 2FA token, only with `requires2Fa`. It is not a bearer token.
 
+    AppSignInResponse:
+      type: object
+      required: [email]
+      properties:
+        email:
+          type: string
+          description: Email of the account; empty when it has none
+        name:
+          type: string
+
+    AppSignInDecisionRequest:
+      type: object
+      required: [requestId]
+      properties:
+        requestId:
+          type: string
+          description: The `requestId` of the confirmation page's address
+
+    AppSignInDecisionResponse:
+      type: object
+      required: [redirectUrl]
+      properties:
+        redirectUrl:
+          type: string
+          description: The app's address, with `code` or `error=access_denied`
+
     HandoffExchangeRequest:
       type: object
       required: [code]
@@ -16435,6 +16895,11 @@ components:
         code:
           type: string
           description: The single-use code from the /d/auth/complete redirect
+        codeVerifier:
+          type: string
+          description: >-
+            The PKCE verifier, required when the sign-in was started by a mobile
+            app (`redirect_uri=/d/auth/app?client=...&challenge=...`).
 
     HandoffExchangeResponse:
       allOf:
@@ -16558,6 +17023,9 @@ components:
         email:
           type: string
           format: email
+        username:
+          type: string
+          description: Optional sign-in name, accepted instead of the email. Omitted when unset.
         name:
           type: string
         avatarUrl:
@@ -16612,7 +17080,7 @@ components:
       properties:
         locale:
           type: string
-          enum: [en, fr, de, es, zh, ru, pt-BR, pt-PT]
+          enum: [en, fr, de, es, zh, ru, pl, ja, ko, it, uk, pt-BR, pt-PT]
           description: Language of the user's emails. Omitted when not set.
         timezone:
           type: string
@@ -16641,7 +17109,7 @@ components:
       properties:
         locale:
           type: string
-          description: en, fr, de, es, zh, ru, pt-BR or pt-PT. A full BCP 47 tag (fr-FR) is stored as its language; Portuguese has two variants and a bare pt (or pt-AO) resolves to pt-PT.
+          description: en, fr, de, es, zh, ru, pl, ja, ko, it, uk, pt-BR or pt-PT. A full BCP 47 tag (fr-FR) is stored as its language; Portuguese has two variants and a bare pt (or pt-AO) resolves to pt-PT.
           example: fr
         timezone:
           type: string
@@ -17064,6 +17532,14 @@ components:
         currentPassword:
           type: string
           description: The account's current password, required to change the email.
+        username:
+          type: string
+          nullable: true
+          description: >-
+            New sign-in username: 3 to 32 characters among a-z, 0-9, dot,
+            underscore and hyphen, starting and ending with a letter or a
+            digit. Trimmed and lowercased. Absent or null leaves it alone, an
+            empty string clears it.
         preferences:
           $ref: "#/components/schemas/UpdatePreferencesRequest"
 
@@ -17443,7 +17919,7 @@ components:
           type: string
           # Every registered check type (checkerdef.ListCheckTypes), pinned by
           # TestCheckTypeEnumsMatchTheRegistry.
-          enum: [http, tcp, icmp, dns, heartbeat, email, domain, ssl, smtp, udp, ssh, pop3, imap, websocket, postgresql, ftp, sftp, js, mysql, redis, mongodb, mssql, oracle, clickhouse, grpc, kafka, mqtt, mqtt-listen, a2s, minecraft, rabbitmq, snmp, docker, systemd, host, browser, freebox_line, dnsbl, sip, kubernetes, ntp, rdp, vnc, socks5, prometheus, private-location, crawl, health, vendor-status, sleep, lan-scan]
+          enum: [http, tcp, icmp, dns, heartbeat, email, domain, ssl, smtp, udp, ssh, pop3, imap, websocket, postgresql, ftp, sftp, js, mysql, redis, mongodb, mssql, oracle, clickhouse, grpc, kafka, mqtt, mqtt-listen, a2s, minecraft, rabbitmq, snmp, docker, systemd, host, browser, freebox_line, dnsbl, sip, kubernetes, ntp, rdp, vnc, socks5, prometheus, private-location, crawl, health, vendor-status, sleep, lan-scan, pterodactyl]
           description: >-
             Check type. Built-in check types are enumerated. A deployment may also accept and return plugin check types, always `x-` prefixed (e.g. `x-gopher`, spec 2026-10-17-05): they are not listed because they depend on the server's plugin directory and on the organization's agents, so a client must accept an unlisted `x-` value.
         config:
@@ -17769,6 +18245,16 @@ components:
             degraded detection is not evaluated for this check. New checks are
             on; every check that predates the feature is off. Turning it off
             resolves the check's open degraded incident, if any.
+        inverted:
+          type: boolean
+          default: false
+          description: >-
+            Flips the meaning of the check's condition (issue #1732): up
+            reports as down, down and timeout report as up, warning reports as
+            down, error stays error. The flip applies at save time, so results
+            and incidents carry the flipped status while the raw verdict stays
+            available in the result output. Defaults to false. Note that a
+            timeout counts as healthy (reports up) on an inverted check.
         flapBackoffFactor:
           type: integer
           minimum: 1
@@ -18030,8 +18516,10 @@ components:
           nullable: true
           description: >-
             Set once the thing missed `discovery.goneAfter` listings in a row:
-            the check is gone from its source. It keeps running. Cleared when
-            the thing is listed again.
+            the check is gone from its source. A check a listing created
+            (`discovery.autoCreate`) is then paused, and resumed when the thing
+            is listed again; any other one keeps running. Cleared when the
+            thing is listed again.
         reconcileError:
           type: string
           nullable: true
@@ -18085,6 +18573,102 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/CheckListItem"
+
+    RecentFailuresResponse:
+      type: object
+      required: [data, total, window]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/RecentFailuresCheck"
+        total:
+          type: integer
+          description: Number of checks with a failed run, before `limit`.
+        window:
+          type: object
+          required: [periodStartAfter, hours]
+          properties:
+            periodStartAfter:
+              type: string
+              format: date-time
+            hours:
+              type: integer
+
+    RecentFailuresCheck:
+      type: object
+      required:
+        - checkUid
+        - checkName
+        - checkSlug
+        - checkType
+        - checkStatus
+        - checkEnabled
+        - failureCount
+        - incident
+        - failures
+      properties:
+        checkUid:
+          type: string
+        checkName:
+          type: string
+        checkSlug:
+          type: string
+        checkType:
+          type: string
+        checkStatus:
+          type: string
+          description: The check's current status.
+        checkEnabled:
+          type: boolean
+        failureCount:
+          type: integer
+          description: All the failed runs of the window; one run in one region counts for one.
+        incident:
+          nullable: true
+          description: >-
+            The most recent incident of the check open at some point in the
+            window, null for a failure that opened none.
+          allOf:
+            - $ref: "#/components/schemas/RecentFailuresIncident"
+        failures:
+          type: array
+          description: The last 5 failed runs, newest first.
+          items:
+            $ref: "#/components/schemas/RecentFailuresRun"
+
+    RecentFailuresIncident:
+      type: object
+      required: [uid, number, state]
+      properties:
+        uid:
+          type: string
+        number:
+          type: integer
+          format: int64
+        state:
+          type: string
+          enum: [active, resolved]
+
+    RecentFailuresRun:
+      type: object
+      required: [uid, periodStart, status]
+      properties:
+        uid:
+          type: string
+        periodStart:
+          type: string
+          format: date-time
+        status:
+          type: string
+          enum: [down, timeout, error]
+        failureReason:
+          type: string
+        region:
+          type: string
+        durationMs:
+          type: number
+          format: float
 
     CheckStats:
       type: object
@@ -18211,7 +18795,7 @@ components:
           type: string
           # Every registered check type (checkerdef.ListCheckTypes), pinned by
           # TestCheckTypeEnumsMatchTheRegistry.
-          enum: [http, tcp, icmp, dns, heartbeat, email, domain, ssl, smtp, udp, ssh, pop3, imap, websocket, postgresql, ftp, sftp, js, mysql, redis, mongodb, mssql, oracle, clickhouse, grpc, kafka, mqtt, mqtt-listen, a2s, minecraft, rabbitmq, snmp, docker, systemd, host, browser, freebox_line, dnsbl, sip, kubernetes, ntp, rdp, vnc, socks5, prometheus, private-location, crawl, health, vendor-status, sleep, lan-scan]
+          enum: [http, tcp, icmp, dns, heartbeat, email, domain, ssl, smtp, udp, ssh, pop3, imap, websocket, postgresql, ftp, sftp, js, mysql, redis, mongodb, mssql, oracle, clickhouse, grpc, kafka, mqtt, mqtt-listen, a2s, minecraft, rabbitmq, snmp, docker, systemd, host, browser, freebox_line, dnsbl, sip, kubernetes, ntp, rdp, vnc, socks5, prometheus, private-location, crawl, health, vendor-status, sleep, lan-scan, pterodactyl]
           description: >-
             Check type (auto-inferred from URL if not provided). Built-in check types are enumerated. A deployment may also accept and return plugin check types, always `x-` prefixed (e.g. `x-gopher`, spec 2026-10-17-05): they are not listed because they depend on the server's plugin directory and on the organization's agents, so a client must accept an unlisted `x-` value.
         config:
@@ -18354,6 +18938,14 @@ components:
             degraded detection is not evaluated for this check. New checks are
             on; every check that predates the feature is off. Turning it off
             resolves the check's open degraded incident, if any.
+        inverted:
+          type: boolean
+          default: false
+          description: >-
+            Flips the meaning of the check's condition (issue #1732): up
+            reports as down, down and timeout report as up, warning reports as
+            down, error stays error. Defaults to false. Note that a timeout
+            counts as healthy (reports up) on an inverted check.
         flapBackoffFactor:
           type: integer
           minimum: 1
@@ -18571,6 +19163,13 @@ components:
             degraded detection is not evaluated for this check. New checks are
             on; every check that predates the feature is off. Turning it off
             resolves the check's open degraded incident, if any. Omit to leave unchanged.
+        inverted:
+          type: boolean
+          description: >-
+            Flips the meaning of the check's condition (issue #1732): up
+            reports as down, down and timeout report as up, warning reports as
+            down, error stays error. The flip applies from the next saved
+            result; existing history keeps its meaning. Omit to leave unchanged.
         flapBackoffFactor:
           type: integer
           minimum: 1
@@ -18600,6 +19199,16 @@ components:
             Sent explicitly by import/apply: `null` moves a check back to the
             organization default; omit to leave unchanged.
           example: 3600
+        inverted:
+          type: boolean
+          default: false
+          description: >-
+            Flips the meaning of the check's condition (issue #1732): up
+            reports as down, down and timeout report as up, warning reports as
+            down, error stays error. Defaults to false on create; on update
+            the flip applies from the next saved result. Omit to leave
+            unchanged. Note that a timeout counts as healthy (reports up) on
+            an inverted check.
         tracerouteOnFailure:
           type: string
           enum: [inherit, "on", "off"]
@@ -18619,7 +19228,7 @@ components:
           type: string
           # Every registered check type (checkerdef.ListCheckTypes), pinned by
           # TestCheckTypeEnumsMatchTheRegistry.
-          enum: [http, tcp, icmp, dns, heartbeat, email, domain, ssl, smtp, udp, ssh, pop3, imap, websocket, postgresql, ftp, sftp, js, mysql, redis, mongodb, mssql, oracle, clickhouse, grpc, kafka, mqtt, mqtt-listen, a2s, minecraft, rabbitmq, snmp, docker, systemd, host, browser, freebox_line, dnsbl, sip, kubernetes, ntp, rdp, vnc, socks5, prometheus, private-location, crawl, health, vendor-status, sleep, lan-scan]
+          enum: [http, tcp, icmp, dns, heartbeat, email, domain, ssl, smtp, udp, ssh, pop3, imap, websocket, postgresql, ftp, sftp, js, mysql, redis, mongodb, mssql, oracle, clickhouse, grpc, kafka, mqtt, mqtt-listen, a2s, minecraft, rabbitmq, snmp, docker, systemd, host, browser, freebox_line, dnsbl, sip, kubernetes, ntp, rdp, vnc, socks5, prometheus, private-location, crawl, health, vendor-status, sleep, lan-scan, pterodactyl]
           description: >-
             Check type (auto-inferred from URL if not provided). Built-in check types are enumerated. A deployment may also accept and return plugin check types, always `x-` prefixed (e.g. `x-gopher`, spec 2026-10-17-05): they are not listed because they depend on the server's plugin directory and on the organization's agents, so a client must accept an unlisted `x-` value.
         config:
@@ -19789,7 +20398,10 @@ components:
           type: object
           description: >
             Diagnostic output (with=output). Free-form and check-type
-            specific. For passive checks (heartbeat, email), rows written by
+            specific. A rollup row (hour/day/month) carries the top-level
+            keys whose value was the same in every result it covers, so a
+            rollup of a single result carries that result's whole output;
+            absent when nothing was common. For passive checks (heartbeat, email), rows written by
             the scheduler rather than by an inbound signal carry
             `evaluation: true` plus `lastSignalAt` /
             `lastSignalResultUid`; see the "Two kinds of result rows"
@@ -21126,10 +21738,19 @@ components:
           description: Optional human-readable success note
         code:
           type: string
-          enum: [INTEGRATION_MISCONFIGURED]
+          enum:
+            - INTEGRATION_MISCONFIGURED
+            - TELEGRAM_CHAT_IS_BOT
+            - TELEGRAM_CHAT_NOT_FOUND
+            - TELEGRAM_BOT_BLOCKED
+            - TELEGRAM_UNAUTHORIZED
+            - TELEGRAM_RATE_LIMITED
+            - TELEGRAM_UNREACHABLE
           description: >-
-            Set when nothing was sent because a required setting is missing
-            (a configuration error, not a delivery failure).
+            INTEGRATION_MISCONFIGURED when nothing was sent because a required
+            setting is missing (a configuration error, not a delivery
+            failure). The TELEGRAM_* values name why a `telegram-bot` test
+            was refused. Absent for any other failure.
         missingSetting:
           type: string
           description: Human name of the missing setting (e.g. "API token") when code is INTEGRATION_MISCONFIGURED
@@ -21398,6 +22019,9 @@ components:
           description: History window (24h, 7d, 30d, 90d)
         language:
           type: string
+          description: >-
+            Default language of the public page. Absent means unset: the public page
+            follows the visitor's browser language.
         autoPublish:
           type: boolean
           description: >-
@@ -22021,14 +22645,18 @@ components:
           enum: [investigating, identified, monitoring, resolved, maintenance, info]
           description: >-
             The first four also advance the publication's state, so the header
-            and the timeline can never disagree.
+            and the timeline can never disagree. `resolved` without a
+            `bodyMarkdown` on an open publication posts a standard recovery
+            message in the page's language.
         title:
           type: string
           maxLength: 200
         bodyMarkdown:
           type: string
           maxLength: 16384
-          description: Required unless the update changes components.
+          description: >-
+            Required unless the update changes components or resolves an open
+            publication.
         components:
           type: array
           description: >-
@@ -22337,6 +22965,10 @@ components:
           type: string
         language:
           type: string
+          description: >-
+            Default language of the public page (e.g. "fr", "pt-BR"). Omitted or ""
+            means the visitor's browser language, and English for the messages the
+            server writes itself.
         autoPublish:
           type: boolean
           description: >-
@@ -22468,6 +23100,15 @@ components:
           type: string
         language:
           type: string
+          nullable: true
+          # Without it the Go client sends "language": null for an unset field.
+          x-omitempty: true
+          description: >-
+            The default language of the public page. A code (e.g. "fr", "pt-BR")
+            sets it; null or "" clears it, and the page then follows the visitor's
+            browser language; omitting the field leaves it unchanged. Messages the
+            server writes itself (automatic incident text, subscriber emails) use
+            this language, or English when unset.
         autoPublish:
           type: boolean
           description: >-
@@ -22528,6 +23169,7 @@ components:
         customDomain:
           type: string
           nullable: true
+          x-omitempty: true
           description: >-
             Set/change the custom domain (non-empty), or clear it (null or "").
             Omit the field to leave the domain unchanged. Setting a new domain
@@ -23964,6 +24606,9 @@ components:
         dismissedAt:
           type: string
           format: date-time
+        automatic:
+          type: boolean
+          description: Set on a promoted row whose check a listing created (`discovery.autoCreate`), and absent otherwise.
 
     DiscoverySource:
       type: object
@@ -23998,7 +24643,7 @@ components:
                 format: date-time
               error:
                 type: string
-                description: Why the last attempt recorded nothing or only a part (no_capable_worker, list_failed, payload_rejected, inventory_full, quota_exceeded, discovery_disabled, discovery_not_allowed, egress_refused, FREEBOX_NOT_GRANTED)
+                description: Why the last attempt recorded nothing or only a part (no_capable_worker, list_failed, payload_rejected, inventory_full, check_quota_reached, quota_exceeded, discovery_disabled, discovery_not_allowed, egress_refused, FREEBOX_NOT_GRANTED), or agent_outdated when the listing went well but its agent is too old for discovery to pause the checks of removed containers
               itemCount:
                 type: integer
               complete:
@@ -25271,6 +25916,96 @@ components:
           items:
             type: string
 
+    SystemWorker:
+      type: object
+      required: [uid, kind, name, slug, region, version, versionPinned, versionSupported, outdated, minVersion, online]
+      properties:
+        uid:
+          type: string
+        kind:
+          type: string
+          enum: [builtin, system-agent, org-agent]
+        org:
+          type: string
+          description: Owning organization slug, org agents only
+        name:
+          type: string
+        slug:
+          type: string
+        region:
+          type: string
+        version:
+          type: string
+          nullable: true
+        versionPinned:
+          type: boolean
+        imageVersion:
+          type: string
+        versionSupported:
+          type: boolean
+        outdated:
+          type: boolean
+        minVersion:
+          type: string
+        lastSeenAt:
+          type: string
+          format: date-time
+        online:
+          type: boolean
+        agentUid:
+          type: string
+          description: The agent behind the row, agent kinds only
+        runtime:
+          type: string
+          nullable: true
+          description: Where the agent runs (kubernetes, docker, podman, binary), agents only
+        selfUpdated:
+          type: boolean
+        system:
+          type: object
+          nullable: true
+          additionalProperties: true
+          description: The host the agent reports it runs on, agents only
+
+    OrgAgent:
+      type: object
+      description: A deported agent. More fields (sealing, system, runtime) may be present.
+      required: [uid, name, region, status, version, versionPinned, versionSupported, outdated, minVersion, online]
+      additionalProperties: true
+      properties:
+        uid:
+          type: string
+        name:
+          type: string
+        region:
+          type: string
+        fingerprint:
+          type: string
+        status:
+          type: string
+        version:
+          type: string
+          nullable: true
+        versionPinned:
+          type: boolean
+        versionSupported:
+          type: boolean
+        outdated:
+          type: boolean
+        minVersion:
+          type: string
+        online:
+          type: boolean
+        lastSeenAt:
+          type: string
+          format: date-time
+        enrolledAt:
+          type: string
+          format: date-time
+        revokedAt:
+          type: string
+          format: date-time
+
     SystemRegionConfig:
       type: object
       required: [regions, defaultRegions]
@@ -25347,6 +26082,9 @@ components:
         defaultGoneAfter:
           type: integer
           description: Default of `discovery.goneAfter` for the type. Absent on a type without discovery.
+        supportsAutoCreate:
+          type: boolean
+          description: The listings of the type can create checks (`discovery.autoCreate` and `discovery.address`).
         supportsIpVersion:
           type: boolean
           description: The type honours the shared `ipVersion` key (auto/ipv4/ipv6).
@@ -27224,6 +27962,9 @@ components:
           type: string
         email:
           type: string
+        username:
+          type: string
+          description: Optional sign-in name. Omitted when unset.
         name:
           type: string
         avatarUrl:
