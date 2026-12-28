@@ -77,6 +77,7 @@ With OpenTofu, run the same with `tofu`.
 | `solidping_private_region_key` | Shared region key: provider-generated hybrid age keypair, public half registered on the region, secret identity in the state for the agents. |
 | `solidping_agent_enrollment_token` (ephemeral resource) | Mints a one-shot `spe_…` token for a private region. Never stored in the plan or state; pass `token` to a write-only attribute to persist it. |
 | `solidping_org_settings` | Settings of the organization: two-factor requirement, session length, default escalation policy, reminders, status page embedding. |
+| `solidping_org_profile` | Name and logo of the organization (`logo_url` or an uploaded `logo_file_base64`; the slug is not managed). |
 | `solidping_org_default_regions` | Regions a check created without `regions` runs from. |
 | `solidping_knowledge` | Knowledge entries: the context of the org, a check group or a check (with typed `fields`), notes and runbooks. Only a runbook carries a `trigger`; removing `fields` or `trigger` from the config clears them on the server. |
 
@@ -86,7 +87,7 @@ objects (by UID, slug or name where the server has one — escalation policies a
 slug, so they are looked up by uid).
 
 Every resource is imported with `terraform import <address> <org>/<uid>` (a status page section with
-`<org>/<statusPageUid>/<sectionUid>`, an on-call schedule override with `<org>/<scheduleUid>/<overrideUid>`, the organization settings and default regions with `<org>`).
+`<org>/<statusPageUid>/<sectionUid>`, an on-call schedule override with `<org>/<scheduleUid>/<overrideUid>`, the organization settings, profile and default regions with `<org>`).
 Reference documentation: [`docs/`](docs/index.md).
 
 ### How secrets are handled
