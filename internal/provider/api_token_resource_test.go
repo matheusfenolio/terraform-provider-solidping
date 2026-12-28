@@ -143,3 +143,78 @@ resource "solidping_api_token" "test" {
 		},
 	})
 }
+
+// Without scopes the token has full access. Scopes are not computed: removing
+// them from the configuration replaces a scoped token instead of keeping it.
+func TestAccAPITokenResource_noScopes(t *testing.T) {
+	suffix := acctest.RandStringFromCharSet(8, acctest.CharSetAlphaNum)
+	name := "solidping_api_token.test"
+
+	config := func(scopes string) string {
+		return testAccProviderConfig + fmt.Sprintf(`
+resource "solidping_api_token" "test" {
+  name = "TF acc %s"
+  %s
+}
+`, suffix, scopes)
+	}
+
+	var fullAccessUID, scopedUID string
+
+	// serverScopes checks the scopes the server recorded for the token, and
+	// that the token is not the one of the previous step.
+	serverScopes := func(want int, previous, current *string) resource.TestCheckFunc {
+		return func(s *terraform.State) error {
+			*current = s.RootModule().Resources[name].Primary.ID
+
+			if *current == *previous {
+				return fmt.Errorf("the token %s was not replaced", *current)
+			}
+
+			tokens, err := testAccClient().ListAPITokens(context.Background())
+			if err != nil {
+				return err
+			}
+
+			for i := range tokens {
+				if tokens[i].UID != *current {
+					continue
+				}
+
+				if len(tokens[i].Scopes) != want {
+					return fmt.Errorf("expected %d scopes on the server, got %v", want, tokens[i].Scopes)
+				}
+
+				return nil
+			}
+
+			return fmt.Errorf("token %s is not listed", *current)
+		}
+	}
+
+	resource.Test(t, resource.TestCase{
+		PreCheck:                 func() { testAccPreCheck(t) },
+		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+		Steps: []resource.TestStep{
+			{
+				Config: config(""),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckNoResourceAttr(name, "scopes.#"),
+					serverScopes(0, new(string), &fullAccessUID),
+				),
+			},
+			{
+				Config: config(`scopes = ["mcp:read"]`),
+				Check:  serverScopes(1, &fullAccessUID, &scopedUID),
+			},
+			{
+				Config: config(""),
+				Check:  serverScopes(0, &scopedUID, &fullAccessUID),
+			},
+			{
+				Config: config(`scopes = []`),
+				Check:  resource.TestCheckResourceAttr(name, "scopes.#", "0"),
+			},
+		},
+	})
+}

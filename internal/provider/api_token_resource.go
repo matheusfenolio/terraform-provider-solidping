@@ -124,13 +124,11 @@ func (r *apiTokenResource) Schema(_ context.Context, _ resource.SchemaRequest, r
 			"scopes": schema.SetAttribute{
 				ElementType: types.StringType,
 				Optional:    true,
-				Computed:    true,
 				MarkdownDescription: "Scopes the token is restricted to: `mcp`, `mcp:read`, `evidence:read` or " +
 					"`knowledge:write`. Omitting the attribute (or setting an empty set) keeps the token " +
 					"full-access, i.e. it inherits the owner's role. `evidence:read` stands alone, and " +
 					"`knowledge:write` goes with `mcp:read` only. Changing it replaces the token.",
 				PlanModifiers: []planmodifier.Set{
-					setplanmodifier.UseStateForUnknown(),
 					setplanmodifier.RequiresReplace(),
 				},
 				Validators: []validator.Set{
