@@ -145,6 +145,7 @@ func (p *solidpingProvider) Resources(_ context.Context) []func() resource.Resou
 		newEscalationPolicyResource,
 		newOnCallScheduleResource,
 		newOnCallOverrideResource,
+		newIntegrationIdentityResource,
 		newSeverityResource,
 		newTeamResource,
 		newEventFeedResource,

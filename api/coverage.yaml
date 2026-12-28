@@ -30,6 +30,7 @@ covered:
   solidping_on_call_schedule: [createOncallSchedule, getOncallSchedule, updateOncallSchedule, deleteOncallSchedule,
     enableOncallIcalFeed, disableOncallIcalFeed, rotateOncallIcalFeed]
   solidping_on_call_schedule_override: [listOncallOverrides, createOncallOverride, deleteOncallOverride]
+  solidping_integration_identity: [listIntegrationIdentities, setIntegrationIdentity, deleteIntegrationIdentity]
   solidping_org_default_regions: [getOrgDefaultRegions, setOrgDefaultRegions]
   solidping_knowledge: [listKnowledge, createKnowledge, getKnowledge, updateKnowledge, deleteKnowledge]
   solidping_org_parameter: [listOrgParameters, getOrgParameter, setOrgParameter, deleteOrgParameter]
@@ -52,8 +53,6 @@ gaps:
 - note: 'Organization members and invitations: solidping_member, solidping_invitation (#54).'
   operations: [listMembers, addMember, getMember, updateMember, removeMember, listInvitations, createInvitation,
     deleteInvitation]
-- note: Link between SolidPing users and their identity in an integration (Slack user id, ...) (#56).
-  operations: [listIntegrationIdentities, setIntegrationIdentity, deleteIntegrationIdentity]
 - note: Status page subscribers, webhook endpoints included (#57).
   operations: [listStatusPageSubscribers, subscribeToStatusPage, createStatusPageEndpointSubscriber, removeStatusPageSubscriber]
 - note: 'Server-wide settings of a self-hosted instance (super admin): system parameters and regions (#59).'
