@@ -106,7 +106,7 @@ Acceptance tests create and delete real objects. Run them against a throwaway se
 mode, which has a fixed `test@test.com` account:
 
 ```bash
-docker run --rm -d -p 4000:4000 -e SP_RUNMODE=test ghcr.io/fclairamb/solidping
+docker run --rm -d -p 4000:4000 -e SP_RUNMODE=test ghcr.io/solidping/solidping
 
 export SOLIDPING_ENDPOINT=http://localhost:4000 SOLIDPING_ORG=test
 export SOLIDPING_ACC_EMAIL=test@test.com SOLIDPING_ACC_PASSWORD=test
