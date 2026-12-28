@@ -69,6 +69,8 @@ With OpenTofu, run the same with `tofu`.
 | `solidping_event_feed` | Atom feed of events; the secret and URL are shown once and live in the state. |
 | `solidping_org_parameter` | `${param:KEY}` values; secret values are write-only. |
 | `solidping_private_region` | Private location agents run checks from (`@slug`). |
+| `solidping_private_region_key` | Shared region key: provider-generated hybrid age keypair, public half registered on the region, secret identity in the state for the agents. |
+| `solidping_agent_enrollment_token` (ephemeral resource) | Mints a one-shot `spe_…` token for a private region. Never stored in the plan or state; pass `token` to a write-only attribute to persist it. |
 | `solidping_org_settings` | Settings of the organization: two-factor requirement, session length, default escalation policy, reminders, status page embedding. |
 | `solidping_org_default_regions` | Regions a check created without `regions` runs from. |
 | `solidping_knowledge` | Knowledge entries: the context of the org, a check group or a check (with typed `fields`), notes and runbooks. Only a runbook carries a `trigger`; removing `fields` or `trigger` from the config clears them on the server. |
@@ -92,6 +94,9 @@ the *names* of the secret keys. The provider therefore splits a JSON object in t
 - `config_sensitive` / `settings_sensitive`: secret keys, marked sensitive, kept in the state as
   written and never refreshed. Removing a key clears the secret on the server.
 
+The shared region key (`solidping_private_region_key`) is also kept in the state as a sensitive
+`identity` (the server never returns it), mirroring `solidping_event_feed`.
+
 ## Developing
 
 Requirements: Go (version in `go.mod`), and a SolidPing server to run the acceptance tests against.
@@ -107,7 +112,7 @@ Acceptance tests create and delete real objects. Run them against a throwaway se
 mode, which has a fixed `test@test.com` account:
 
 ```bash
-docker run --rm -d -p 4000:4000 -e SP_RUNMODE=test ghcr.io/fclairamb/solidping
+docker run --rm -d -p 4000:4000 -e SP_RUNMODE=test ghcr.io/solidping/solidping
 
 export SOLIDPING_ENDPOINT=http://localhost:4000 SOLIDPING_ORG=test
 export SOLIDPING_ACC_EMAIL=test@test.com SOLIDPING_ACC_PASSWORD=test
