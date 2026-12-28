@@ -81,6 +81,8 @@ With OpenTofu, run the same with `tofu`.
 | `solidping_org_settings` | Settings of the organization: two-factor requirement, session length, default escalation policy, reminders, status page embedding. |
 | `solidping_org_profile` | Name and logo of the organization (`logo_url` or an uploaded `logo_file_base64`; the slug is not managed). |
 | `solidping_org_default_regions` | Regions a check created without `regions` runs from. |
+| `solidping_system_parameter` | Server-wide `${param:KEY}` values of a self-hosted instance (super admin); secret values are write-only. |
+| `solidping_system_regions` | Cloud region list of a self-hosted instance and its system default regions (super admin). |
 | `solidping_knowledge` | Knowledge entries: the context of the org, a check group or a check (with typed `fields`), notes and runbooks. Only a runbook carries a `trigger`; removing `fields` or `trigger` from the config clears them on the server. |
 
 Data sources `solidping_check`, `solidping_channel`, `solidping_status_page`, `solidping_severity`,

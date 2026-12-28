@@ -158,6 +158,8 @@ func (p *solidpingProvider) Resources(_ context.Context) []func() resource.Resou
 		newOrgSettingsResource,
 		newOrgProfileResource,
 		newOrgDefaultRegionsResource,
+		newSystemParameterResource,
+		newSystemRegionsResource,
 		newMemberResource,
 		newInvitationResource,
 		newKnowledgeResource,
