@@ -30,7 +30,7 @@ resource "solidping_status_page" "test" {
 			testAccPreCheck(t)
 
 			// `recentUpdates` and `pastIncidents` settings ship in v0.73.0.
-			if !serverAtLeast(73) {
+			if !serverAtLeast(0, 73) {
 				t.Skip("show_recent_updates and show_past_incidents require SolidPing 0.73 or later")
 			}
 		},

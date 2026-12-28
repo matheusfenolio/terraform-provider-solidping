@@ -94,9 +94,9 @@ func testAccPreCheck(t *testing.T) {
 	}
 }
 
-// serverAtLeast tells whether the server under test is at least 0.minor.
+// serverAtLeast tells whether the server under test is at least major.minor.
 // A development build ("dev") is taken as the latest.
-func serverAtLeast(minor int) bool {
+func serverAtLeast(major, minor int) bool { //nolint:unparam // major is 0 until SolidPing 1.0
 	parts := strings.SplitN(strings.TrimPrefix(accVersion, "v"), ".", 3)
 	if len(parts) < 2 {
 		return true
@@ -109,7 +109,7 @@ func serverAtLeast(minor int) bool {
 		return true
 	}
 
-	return gotMajor > 0 || gotMinor >= minor
+	return gotMajor > major || (gotMajor == major && gotMinor >= minor)
 }
 
 const testAccProviderConfig = `
