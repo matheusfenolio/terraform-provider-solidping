@@ -29,6 +29,7 @@ type Check struct {
 	EscalationPolicyUID *string           `json:"escalationPolicyUid"`
 	Status              string            `json:"status"`
 
+	Inverted                bool            `json:"inverted"`
 	DegradedEnabled         bool            `json:"degradedEnabled"`
 	DegradedFailures        int64           `json:"degradedFailures"`
 	DegradedFailuresWindow  int64           `json:"degradedFailuresWindow"`
@@ -143,6 +144,23 @@ type Channel struct {
 	IsDefault           bool           `json:"isDefault"`
 	Settings            map[string]any `json:"settings"`
 	SettingsPrivateKeys []string       `json:"settingsPrivateKeys"`
+	AuditStream         *AuditStream   `json:"auditStream,omitempty"`
+}
+
+// AuditStream is the audit stream of a channel. Status is read-only delivery
+// state the provider does not model; it only reads State and StopReason to
+// notice a disable the server is still draining (it keeps enabled true until
+// the last word is delivered).
+type AuditStream struct {
+	Enabled    bool               `json:"enabled"`
+	Categories []string           `json:"categories"`
+	Status     *AuditStreamStatus `json:"status,omitempty"`
+}
+
+// AuditStreamStatus is the delivery state of an enabled (or stopping) stream.
+type AuditStreamStatus struct {
+	State      string `json:"state"`
+	StopReason string `json:"stopReason,omitempty"`
 }
 
 // CreateChannel creates a channel.
@@ -183,6 +201,8 @@ func (c *Client) DeleteChannel(ctx context.Context, uid string) error {
 // a write never round-trips them.
 type StatusPageSettings struct {
 	Subscriptions *SubscriptionsSettings `json:"subscriptions,omitempty"`
+	RecentUpdates *RecentUpdatesSettings `json:"recentUpdates,omitempty"`
+	PastIncidents *PastIncidentsSettings `json:"pastIncidents,omitempty"`
 	Availability  *AvailabilitySettings  `json:"availability,omitempty"`
 	Theme         map[string]any         `json:"theme,omitempty"`
 }
@@ -199,6 +219,19 @@ type AvailabilitySettings struct {
 // RSS/Atom). The widget is shown by default: a nil section and Hidden=false
 // both mean "shown"; only Hidden=true removes it.
 type SubscriptionsSettings struct {
+	Hidden bool `json:"hidden,omitempty"`
+}
+
+// RecentUpdatesSettings is the "Recent updates" timeline of the public page.
+// Like SubscriptionsSettings, a nil section and Hidden=false both mean shown.
+type RecentUpdatesSettings struct {
+	Hidden bool `json:"hidden,omitempty"`
+}
+
+// PastIncidentsSettings is the past-incidents history section of the public
+// page. Like SubscriptionsSettings, a nil section and Hidden=false both mean
+// shown.
+type PastIncidentsSettings struct {
 	Hidden bool `json:"hidden,omitempty"`
 }
 
@@ -227,6 +260,8 @@ type StatusPage struct {
 	MaintenancePastDays     int64              `json:"maintenancePastDays"`
 	MaintenanceUpcomingDays int64              `json:"maintenanceUpcomingDays"`
 	Settings                StatusPageSettings `json:"settings"`
+	// HasKioskToken is an admin-only field: it never reaches a public payload.
+	HasKioskToken bool `json:"hasKioskToken,omitempty"`
 }
 
 // CreateStatusPage creates a status page.
@@ -253,6 +288,28 @@ func (c *Client) UpdateStatusPage(ctx context.Context, uid string, body Payload)
 // DeleteStatusPage deletes a status page.
 func (c *Client) DeleteStatusPage(ctx context.Context, uid string) error {
 	return c.do(ctx, http.MethodDelete, c.orgPath("status-pages", uid), nil, nil)
+}
+
+// KioskTokenResponse is the mint response of a status page's kiosk token. The
+// plaintext token is shown once: the server stores only its hash and never
+// returns it again.
+type KioskTokenResponse struct {
+	Token         string `json:"token"`
+	HasKioskToken bool   `json:"hasKioskToken"`
+}
+
+// GenerateStatusPageKioskToken mints (or regenerates) the kiosk token of a
+// status page. Minting when a token exists replaces it immediately.
+func (c *Client) GenerateStatusPageKioskToken(ctx context.Context, uid string) (*KioskTokenResponse, error) {
+	var out KioskTokenResponse
+
+	return &out, c.do(ctx, http.MethodPost, c.orgPath("status-pages", uid, "kiosk-token"), nil, &out)
+}
+
+// RevokeStatusPageKioskToken revokes the kiosk token of a status page. It is
+// idempotent: revoking a page that has none succeeds.
+func (c *Client) RevokeStatusPageKioskToken(ctx context.Context, uid string) error {
+	return c.do(ctx, http.MethodDelete, c.orgPath("status-pages", uid, "kiosk-token"), nil, nil)
 }
 
 // SectionSelector is the dynamic-membership rule of a section.
