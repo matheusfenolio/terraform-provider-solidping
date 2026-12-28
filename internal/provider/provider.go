@@ -147,6 +147,7 @@ func (p *solidpingProvider) Resources(_ context.Context) []func() resource.Resou
 		newSeverityResource,
 		newTeamResource,
 		newEventFeedResource,
+		newAgentTokenResource,
 		newOrgParameterResource,
 		newPrivateRegionResource,
 		newPrivateRegionKeyResource,
