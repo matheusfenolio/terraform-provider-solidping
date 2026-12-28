@@ -23,12 +23,15 @@ covered:
   solidping_check_group: [createCheckGroup, getCheckGroup, updateCheckGroup, deleteCheckGroup]
   solidping_escalation_policy: [createEscalationPolicy, getEscalationPolicy, updateEscalationPolicy, deleteEscalationPolicy]
   solidping_event_feed: [listEventFeeds, createEventFeed, rotateEventFeed, revokeEventFeed]
+  solidping_api_token: [listOrgTokens, createToken, revokeToken]
+  solidping_agent_token: [listAgentTokensViaChannel, createAgentTokenViaChannel, revokeAgentTokenViaChannel]
   solidping_maintenance_window: [createMaintenanceWindow, getMaintenanceWindow, updateMaintenanceWindow,
     deleteMaintenanceWindow, listMaintenanceWindowChecks, setMaintenanceWindowChecks]
   solidping_on_call_schedule: [createOncallSchedule, getOncallSchedule, updateOncallSchedule, deleteOncallSchedule,
     enableOncallIcalFeed, disableOncallIcalFeed, rotateOncallIcalFeed]
   solidping_on_call_schedule_override: [listOncallOverrides, createOncallOverride, deleteOncallOverride]
   solidping_org_default_regions: [getOrgDefaultRegions, setOrgDefaultRegions]
+  solidping_knowledge: [listKnowledge, createKnowledge, getKnowledge, updateKnowledge, deleteKnowledge]
   solidping_org_parameter: [listOrgParameters, getOrgParameter, setOrgParameter, deleteOrgParameter]
   solidping_org_settings: [getOrgSettings, updateOrgSettings]
   solidping_private_region: [listPrivateRegions, createPrivateRegion, updatePrivateRegion, deletePrivateRegion]
@@ -49,8 +52,6 @@ gaps:
 - note: 'Organization members and invitations: solidping_member, solidping_invitation (#54).'
   operations: [listMembers, addMember, getMember, updateMember, removeMember, listInvitations, createInvitation,
     deleteInvitation]
-- note: 'API tokens of the organization: a solidping_api_token resource (#55).'
-  operations: [listOrgTokens, createToken, revokeToken]
 - note: Link between SolidPing users and their identity in an integration (Slack user id, ...) (#56).
   operations: [listIntegrationIdentities, setIntegrationIdentity, deleteIntegrationIdentity]
 - note: Status page subscribers, webhook endpoints included (#57).
@@ -58,15 +59,12 @@ gaps:
 - note: 'Server-wide settings of a self-hosted instance (super admin): system parameters and regions (#59).'
   operations: [listSystemParameters, getSystemParameter, setSystemParameter, deleteSystemParameter, getSystemRegions,
     setSystemRegions]
-- note: 'AI agent (A2A) integration tokens: a solidping_agent_token resource (#52).'
-  operations: [listAgentTokens, createAgentToken, revokeAgentToken, listAgentTokensViaChannel, createAgentTokenViaChannel,
-    revokeAgentTokenViaChannel]
 - note: 'Check templates: save a check as a template, create or link checks from it, propagate it and set its visibility (#50).'
   operations: [listSharedTemplates, getSharedTemplate, resolveTemplate, createCheckFromTemplate, saveCheckAsTemplate,
     downloadTemplateDocument, listTemplateLinkedChecks, propagateTemplate, setTemplateVisibility, detachTemplateLink]
-- note: 'Knowledge entries (context, notes, runbooks): a solidping_knowledge resource (#51).'
-  operations: [listKnowledge, createKnowledge, getKnowledge, updateKnowledge, deleteKnowledge]
 skipped:
+- reason: Same endpoints as the /channels alias, kept for integration clients.
+  operations: [listAgentTokens, createAgentToken, revokeAgentToken]
 - reason: Read-only listings with no data source yet (the resources look items up by uid or slug).
   operations: [getOrgDependencyGraph, listCheckGroupTeams, listCheckGroups, listChecks, listEscalationPolicies,
     listMaintenanceWindows, listOncallSchedules, listRegions, listReportSchedules, listSealingRecipients,
@@ -79,12 +77,13 @@ skipped:
 - reason: One-off actions and runtime views of a check, not configuration.
   operations: [aiCheckContract, aiCheckGenerate, approveCheckVersion, cancelCheckRun, captureCheckScreenshot,
     checkTestRun, cloneCheck, diffCheckVersion, getCheckRun, getCheckStats, getCheckVersion, listCheckCrawlReports,
-    listCheckScreenshots, listCheckVersions, listVendorStatusComponents, rejectCheckVersion, resetCheckHistory,
-    restoreCheckVersion, rotateHeartbeatToken, runCheckNow, validateCheck]
+    listCheckScreenshots, listCheckVersions, listRecentFailures, listVendorStatusComponents, rejectCheckVersion,
+    resetCheckHistory, restoreCheckVersion, rotateHeartbeatToken, runCheckNow, validateCheck]
 - reason: One-off actions and runtime views of other objects.
-  operations: [addMemberContact, completeAccessReview, getAccessReview, getSloBurndown, getSloHistory,
-    getSloStatus, listMemberCoverage, orgEventFeed, previewOncallSchedule, resolveA2AAgentCard, rotateChannelSecret,
-    sendMemberPagingNudge, syncIntegrationIdentities, testChannel, testReportSchedule, verifyStatusPageCustomDomain]
+  operations: [addMemberContact, completeAccessReview, findTelegramChats, getAccessReview, getSloBurndown,
+    getSloHistory, getSloStatus, listMemberCoverage, orgEventFeed, previewOncallSchedule, resolveA2AAgentCard,
+    rotateChannelSecret, sendMemberPagingNudge, syncIntegrationIdentities, testChannel, testReportSchedule,
+    verifyStatusPageCustomDomain]
 - reason: Audit stream delivery actions (retry, skip the backlog, send a test event), not configuration.
   operations: [retryAuditStream, skipAuditStream, testAuditStream, retryAuditStreamViaIntegrations,
     skipAuditStreamViaIntegrations, testAuditStreamViaIntegrations]
@@ -105,13 +104,13 @@ skipped:
   operations: [getActivationFunnel, getAdminUser, getDiscordSetup, getEmailInboxConfig, getEmailInboxStatus,
     getEncryptionStatus, getPublicConfig, getRegionHealth, getSchedulingLaneLoad, getSystemCheckJob, getSystemJob,
     getSystemJobChain, getSystemJobStats, getUsage, impersonateUser, listAdminUsers, listSigningKeys,
-    listSystemAuditStreams, listSystemCheckJobs, listSystemJobs, migrateRegion, retrySystemAuditStream,
+    listSystemAuditStreams, listSystemCheckJobs, listSystemJobs, listSystemWorkers, migrateRegion, retrySystemAuditStream,
     revokeSigningKey, rotateSigningKey, sendTestEmail, syncEmailInbox, testEmailInbox, updateAdminUser]
 - reason: Agent binaries, downloaded by the agent itself.
   operations: [downloadAgentRelease]
 - reason: 'Sign-in, sessions and the account of a person: not configuration.'
-  operations: [acceptInvite, beginPasskeyRegistration, beginPasskeyStepUp, changePassword, confirm2FA,
-    confirmRegistration, deleteMe, exchangeHandoffCode, exportMe, finishPasskeyStepUp, getCurrentUser,
+  operations: [acceptInvite, beginPasskeyRegistration, beginPasskeyStepUp, cancelAppSignIn, changePassword,
+    confirm2FA, confirmAppSignIn, confirmRegistration, deleteMe, exchangeHandoffCode, exportMe, finishPasskeyStepUp, getAppSignIn, getCurrentUser,
     getDeviceConsent, getInvite, listAllTokens, listAuthProviders, login, logout, pollDeviceToken, refreshToken,
     register, requestPasswordReset, resetPassword, respondToDeviceConsent, setup2FA, startDeviceAuthorization,
     switchOrg, telegramCallback, telegramLogin, updateMe]
@@ -155,6 +154,9 @@ skipped:
     getIncidentNotification, getNotification, listIncidentNotifications, listMyNotificationRoutes, listMyNotifications,
     listNotifications, listUserNotifications, removeMyNotificationContact, testMyNotificationRoute, updateMyNotificationRoute,
     verifyMyNotificationContact]
+- reason: Agents of a private region register themselves when they enroll; listing, renaming and revoking them
+    acts on runtime state.
+  operations: [listAgents, revokeAgent, updateAgent]
 - reason: 'Key rotation of a running agent: an action, not configuration.'
   operations: [rotateAgentSealingKey]
 - reason: 'Check results and availability: runtime data.'
@@ -170,9 +172,6 @@ skipped:
 - reason: Public free tools.
   operations: [runTool]
 fields:
-  solidping_channel:
-    gaps:
-      auditStream: Audit stream settings of the channel (`audit_stream`).
   solidping_check:
     rename:
       connectionUids: channels
@@ -186,14 +185,13 @@ fields:
   solidping_maintenance_window:
     skip:
       slug: Manifest key written by `sp apply` at creation; it cannot be updated.
-  solidping_org_settings:
-    gaps:
-      auditRetentionDays: Audit log retention raised by the organization (`audit_retention_days`).
+  solidping_org_settings: {}
   solidping_status_page:
     skip:
       checkUids: Seeds the default section at creation; sections are managed with solidping_status_page_section.
       historyDays: Deprecated in favour of historyPeriod (history_period).
-      settings: Split by section into availability, theme and show_subscriptions (the subscriptions section).
+      settings: Split by section into availability, theme, show_subscriptions (the subscriptions section),
+        show_recent_updates (recentUpdates) and show_past_incidents (pastIncidents).
   solidping_status_page_section:
     skip:
       uids: The order of the resources follows the resources list.

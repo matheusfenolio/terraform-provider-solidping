@@ -29,6 +29,7 @@ type Check struct {
 	EscalationPolicyUID *string           `json:"escalationPolicyUid"`
 	Status              string            `json:"status"`
 
+	Inverted                bool            `json:"inverted"`
 	DegradedEnabled         bool            `json:"degradedEnabled"`
 	DegradedFailures        int64           `json:"degradedFailures"`
 	DegradedFailuresWindow  int64           `json:"degradedFailuresWindow"`
@@ -143,6 +144,23 @@ type Channel struct {
 	IsDefault           bool           `json:"isDefault"`
 	Settings            map[string]any `json:"settings"`
 	SettingsPrivateKeys []string       `json:"settingsPrivateKeys"`
+	AuditStream         *AuditStream   `json:"auditStream,omitempty"`
+}
+
+// AuditStream is the audit stream of a channel. Status is read-only delivery
+// state the provider does not model; it only reads State and StopReason to
+// notice a disable the server is still draining (it keeps enabled true until
+// the last word is delivered).
+type AuditStream struct {
+	Enabled    bool               `json:"enabled"`
+	Categories []string           `json:"categories"`
+	Status     *AuditStreamStatus `json:"status,omitempty"`
+}
+
+// AuditStreamStatus is the delivery state of an enabled (or stopping) stream.
+type AuditStreamStatus struct {
+	State      string `json:"state"`
+	StopReason string `json:"stopReason,omitempty"`
 }
 
 // CreateChannel creates a channel.
@@ -183,6 +201,8 @@ func (c *Client) DeleteChannel(ctx context.Context, uid string) error {
 // a write never round-trips them.
 type StatusPageSettings struct {
 	Subscriptions *SubscriptionsSettings `json:"subscriptions,omitempty"`
+	RecentUpdates *RecentUpdatesSettings `json:"recentUpdates,omitempty"`
+	PastIncidents *PastIncidentsSettings `json:"pastIncidents,omitempty"`
 	Availability  *AvailabilitySettings  `json:"availability,omitempty"`
 	Theme         map[string]any         `json:"theme,omitempty"`
 }
@@ -199,6 +219,19 @@ type AvailabilitySettings struct {
 // RSS/Atom). The widget is shown by default: a nil section and Hidden=false
 // both mean "shown"; only Hidden=true removes it.
 type SubscriptionsSettings struct {
+	Hidden bool `json:"hidden,omitempty"`
+}
+
+// RecentUpdatesSettings is the "Recent updates" timeline of the public page.
+// Like SubscriptionsSettings, a nil section and Hidden=false both mean shown.
+type RecentUpdatesSettings struct {
+	Hidden bool `json:"hidden,omitempty"`
+}
+
+// PastIncidentsSettings is the past-incidents history section of the public
+// page. Like SubscriptionsSettings, a nil section and Hidden=false both mean
+// shown.
+type PastIncidentsSettings struct {
 	Hidden bool `json:"hidden,omitempty"`
 }
 
