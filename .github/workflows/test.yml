@@ -71,7 +71,7 @@ jobs:
       # The published SolidPing image, in test mode: SQLite, and the fixed
       # test@test.com account the tests mint their token with.
       solidping:
-        image: ghcr.io/fclairamb/solidping:latest
+        image: ghcr.io/solidping/solidping:latest
         env:
           SP_RUNMODE: test
         ports:

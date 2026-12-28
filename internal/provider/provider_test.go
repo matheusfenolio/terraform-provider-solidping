@@ -12,7 +12,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/providerserver"
 	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
 
-	"github.com/fclairamb/terraform-provider-solidping/internal/client"
+	"github.com/solidping/terraform-provider-solidping/internal/client"
 )
 
 // Acceptance tests run against a real SolidPing server (see README, "Developing"):
@@ -96,7 +96,7 @@ func testAccPreCheck(t *testing.T) {
 
 // serverAtLeast tells whether the server under test is at least major.minor.
 // A development build ("dev") is taken as the latest.
-func serverAtLeast(major, minor int) bool {
+func serverAtLeast(major, minor int) bool { //nolint:unparam // major is 0 until SolidPing 1.0
 	parts := strings.SplitN(strings.TrimPrefix(accVersion, "v"), ".", 3)
 	if len(parts) < 2 {
 		return true
