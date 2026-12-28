@@ -137,6 +137,7 @@ func (p *solidpingProvider) Resources(_ context.Context) []func() resource.Resou
 		newChannelResource,
 		newStatusPageResource,
 		newStatusPageSectionResource,
+		newStatusPageKioskTokenResource,
 		newStatusUpdateResource,
 		newMaintenanceWindowResource,
 		newSLOResource,
