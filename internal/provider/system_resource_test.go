@@ -271,7 +271,31 @@ resource "solidping_system_regions" "test" {
 				),
 			},
 			{
-				// Remove the extra region again.
+				// Insert a region before the others, which omit their name and
+				// emoji: each keeps its own, and the new one takes none of them.
+				Config: testAccProviderConfig + fmt.Sprintf(`
+resource "solidping_system_regions" "test" {
+  regions = [
+    { slug = "%[1]s-new" },
+    { slug = %[1]q },
+    { slug = "default" },
+  ]
+  default_regions = [%[1]q]
+}
+`, slug),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr(name, "regions.#", "3"),
+					resource.TestCheckResourceAttr(name, "regions.0.slug", slug+"-new"),
+					resource.TestCheckResourceAttr(name, "regions.0.name", slug+"-new"),
+					resource.TestCheckResourceAttr(name, "regions.0.emoji", ""),
+					resource.TestCheckResourceAttr(name, "regions.1.name", "TF acc "+suffix+" renamed"),
+					resource.TestCheckResourceAttr(name, "regions.1.emoji", "🧪"),
+					resource.TestCheckResourceAttr(name, "regions.2.name", "Default"),
+					resource.TestCheckResourceAttr(name, "regions.2.emoji", "📍"),
+				),
+			},
+			{
+				// Remove the extra regions again.
 				Config: testAccProviderConfig + `
 resource "solidping_system_regions" "test" {
   regions = [

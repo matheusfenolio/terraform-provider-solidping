@@ -22,6 +22,7 @@ var (
 	_ resource.Resource                = (*systemRegionsResource)(nil)
 	_ resource.ResourceWithConfigure   = (*systemRegionsResource)(nil)
 	_ resource.ResourceWithImportState = (*systemRegionsResource)(nil)
+	_ resource.ResourceWithModifyPlan  = (*systemRegionsResource)(nil)
 )
 
 // systemRegionSlugRegexp is the slug rule of the API.
@@ -93,16 +94,14 @@ func (r *systemRegionsResource) Schema(_ context.Context, _ resource.SchemaReque
 							Computed: true,
 							MarkdownDescription: "Display name; falls back to the slug when unset. It cannot be " +
 								"cleared once set: omit it to keep the stored name (`\"\"` is refused).",
-							PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
-							Validators:    []validator.String{stringvalidator.LengthAtLeast(1)},
+							Validators: []validator.String{stringvalidator.LengthAtLeast(1)},
 						},
 						"emoji": schema.StringAttribute{
 							Optional: true,
 							Computed: true,
 							MarkdownDescription: "Emoji shown with the region; empty when unset. It cannot be " +
 								"cleared once set: omit it to keep the stored emoji (`\"\"` is refused).",
-							PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
-							Validators:    []validator.String{stringvalidator.LengthAtLeast(1)},
+							Validators: []validator.String{stringvalidator.LengthAtLeast(1)},
 						},
 					},
 				},
@@ -126,6 +125,67 @@ func (r *systemRegionsResource) Configure(
 	_ context.Context, req resource.ConfigureRequest, resp *resource.ConfigureResponse,
 ) {
 	r.api = configureClient(req.ProviderData, &resp.Diagnostics)
+}
+
+// ModifyPlan fills the name and emoji the configuration omits from the state of
+// the region with the same slug. UseStateForUnknown cannot do it: it matches
+// list elements by position, so inserting or reordering regions would give a
+// region the name and emoji of another one.
+func (r *systemRegionsResource) ModifyPlan(
+	ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse,
+) {
+	// Nothing to match on create and on destroy.
+	if req.State.Raw.IsNull() || req.Plan.Raw.IsNull() {
+		return
+	}
+
+	var configList, planList, stateList types.List
+
+	resp.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root("regions"), &configList)...)
+	resp.Diagnostics.Append(req.Plan.GetAttribute(ctx, path.Root("regions"), &planList)...)
+	resp.Diagnostics.Append(req.State.GetAttribute(ctx, path.Root("regions"), &stateList)...)
+
+	if resp.Diagnostics.HasError() || configList.IsUnknown() || planList.IsUnknown() {
+		return
+	}
+
+	for _, element := range configList.Elements() {
+		if element.IsUnknown() {
+			return
+		}
+	}
+
+	var config, plan, state []systemRegionModel
+
+	resp.Diagnostics.Append(configList.ElementsAs(ctx, &config, false)...)
+	resp.Diagnostics.Append(planList.ElementsAs(ctx, &plan, false)...)
+	resp.Diagnostics.Append(stateList.ElementsAs(ctx, &state, false)...)
+
+	if resp.Diagnostics.HasError() || len(config) != len(plan) {
+		return
+	}
+
+	stored := make(map[string]systemRegionModel, len(state))
+	for i := range state {
+		stored[state[i].Slug.ValueString()] = state[i]
+	}
+
+	for i := range plan {
+		previous, found := stored[config[i].Slug.ValueString()]
+		if !found || config[i].Slug.IsUnknown() {
+			previous = systemRegionModel{Name: types.StringUnknown(), Emoji: types.StringUnknown()}
+		}
+
+		if config[i].Name.IsNull() {
+			plan[i].Name = previous.Name
+		}
+
+		if config[i].Emoji.IsNull() {
+			plan[i].Emoji = previous.Emoji
+		}
+	}
+
+	resp.Diagnostics.Append(resp.Plan.SetAttribute(ctx, path.Root("regions"), plan)...)
 }
 
 func (m *systemRegionsModel) apply(config *client.SystemRegionConfig, diags *diag.Diagnostics) {
@@ -182,17 +242,29 @@ func (r *systemRegionsResource) set(ctx context.Context, plan *systemRegionsMode
 		return
 	}
 
-	// The server keeps the stored name and emoji when the PUT omits them;
-	// an empty string resets them (the name falls back to the slug). Send
-	// both fields every time.
+	stored := make(map[string]client.SystemRegion, len(current.Regions))
+	for i := range current.Regions {
+		stored[current.Regions[i].Slug] = current.Regions[i]
+	}
+
+	// An empty name or emoji resets the stored one, so the fields the
+	// configuration omits are sent with their stored value. A new region has
+	// none: its name falls back to the slug.
 	apiRegions := make([]client.SystemRegion, 0, len(regions))
 
 	for i := range regions {
-		apiRegions = append(apiRegions, client.SystemRegion{
-			Slug:  regions[i].Slug.ValueString(),
-			Name:  stringOrEmpty(regions[i].Name),
-			Emoji: stringOrEmpty(regions[i].Emoji),
-		})
+		region := stored[regions[i].Slug.ValueString()]
+		region.Slug = regions[i].Slug.ValueString()
+
+		if !regions[i].Name.IsNull() && !regions[i].Name.IsUnknown() {
+			region.Name = regions[i].Name.ValueString()
+		}
+
+		if !regions[i].Emoji.IsNull() && !regions[i].Emoji.IsUnknown() {
+			region.Emoji = regions[i].Emoji.ValueString()
+		}
+
+		apiRegions = append(apiRegions, region)
 	}
 
 	var defaults []string
